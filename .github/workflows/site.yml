@@ -1,0 +1,30 @@
+name: Update and publish site
+on:
+  push:
+    branches: [main]
+  schedule: # UTC. The source publishes India at varying times, so check four times a day.
+    - cron: "20 2,9,15,19 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 pipeline/build_data.py
+      - run: python3 tests/check.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

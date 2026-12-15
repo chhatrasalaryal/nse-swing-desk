@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>NSE swing desk</title>
+<meta name="claude:search" content="An interactive swing trading desk for Indian NSE stocks. Filter about 2,170 stocks on a live map by relative strength and distance from the 52-week high, replay past sessions, see which stocks entered or left each screen, compare industry groups, size a trade with charges, and keep a watchlist. White page with a green band. Also: stock screener, Minervini scanner, VCP screener.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#eef7f1);--mut:light-dark(#55605a,#9db3a6);--line:light-dark(#d9e2dc,#21382c);--mist:light-dark(#eafaf2,#0f2419);--green:light-dark(#00a862,#19c57c);--up:light-dark(#00794a,#4fdc9b);--down:light-dark(#c4281c,#ff8a7d);--dot:light-dark(#b9c6be,#2f4a3b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.08;margin:0}h2{font-size:clamp(26px,3.4vw,38px)}h3{font-size:20px}
+p{margin:.5em 0;max-width:70ch}a{color:inherit}.mut{color:var(--mut)}.sm{font-size:14px}.up{color:var(--up)}.down{color:var(--down)}
+.wrap{max-width:1272px;margin:auto;padding-inline:16px}.scroll{overflow-x:auto}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;color:inherit}button,select,input:not([type=range]):not([type=checkbox]){min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 14px}button{cursor:pointer}
+button:hover{border-color:var(--ink)}button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.go{background:#007a48;color:#fff;border-color:#007a48}:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+input[type=range]{width:100%;accent-color:#00a862;height:32px;margin:0}input[type=checkbox]{width:20px;height:20px;accent-color:#00a862}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child,th.l,td.l{text-align:left}th{font-weight:500;color:var(--mut);font-size:14px}th button{border:0;background:none;padding:0;min-height:32px}
+tbody tr[data-s]{cursor:pointer}tbody tr[data-s]:hover{background:var(--mist)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}.top .wrap{display:flex;gap:20px;align-items:center}
+.top h1{font-size:20px;flex:none;padding-block:16px}nav{display:flex;overflow-x:auto;scrollbar-width:none}nav a{flex:none;text-decoration:none;padding:16px 11px;color:var(--mut);border-bottom:3px solid transparent}nav a.on{color:var(--ink);border-color:var(--green)}
+@media(max-width:800px){.top .wrap{display:block}.top h1{padding-block:12px 0}nav{margin-inline:-11px}nav a{padding-block:12px}}
+.band{background:#00a862;color:#04140c;padding-block:clamp(16px,2vw,24px)}.band h2{font-size:clamp(28px,3.9vw,46px)}.band p{max-width:none!important}.band p{margin:.6em 0 0}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:14px;border-top:1px solid #04140c;padding-top:12px}.figs .big{font-size:clamp(24px,3vw,34px)}.figs div div:last-child{font-size:14px}
+@media(max-width:600px){.figs{grid-template-columns:1fr 1fr}}
+section.v{padding-block:20px 56px}section.v[hidden]{display:none}
+</style>
+<header class="top"><div class="wrap"><h1>NSE swing desk</h1><nav id="nav" aria-label="Views"><a href="#radar">Radar</a><a href="#changes">What changed</a><a href="#groups">Groups</a><a href="#plan">Trade plan</a><a href="#watchlist">Watchlist</a><a href="#calendar">Calendar</a><a href="#skills">Skills</a></nav></div></header>
+<main>
+<div class="band" id="band"><div class="wrap"><h2 id="head">Loading the latest NSE scan</h2><p id="dates">Reading scan data…</p><div class="figs" id="figs"></div></div></div>
+<style>
+.desk{display:grid;grid-template-columns:270px minmax(0,1fr);gap:28px}@media(max-width:860px){.desk{grid-template-columns:minmax(0,1fr)}.mapbox{order:-1}}
+.f label{display:block;margin-top:12px;font-size:14px}.f output{float:right;font-weight:600}.chips{display:flex;overflow-x:auto;gap:8px;margin-bottom:14px;padding:3px 3px 10px}.chips button{flex:none;padding:6px 12px;font-size:15px}.chips span{opacity:.65}
+#map{width:100%;height:clamp(340px,56vh,540px);display:block;touch-action:pan-y;cursor:crosshair}.mapbox{position:relative}#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:8px;font-size:14px;line-height:1.35;max-width:240px}
+.time{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:8px}.time output{font-variant-numeric:tabular-nums;width:6.2em}
+.star{border:0!important;background:none!important;padding:0 8px!important;font-size:20px;color:var(--mut)}.star.on{color:var(--green)}
+td small{display:block;color:var(--mut);max-width:24ch;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+@media(max-width:760px){.x{display:none}th,td{padding-inline:4px}td small{max-width:13ch}#tbl,#wt{font-size:14px}}
+</style>
+<section class="v wrap" id="v-radar">
+<div class="chips" id="chips" role="group" aria-label="Screens"></div>
+<div class="desk"><div class="f">
+<input id="q" type="search" placeholder="Search symbol or company" aria-label="Search symbol or company" style="width:100%">
+<label>Minimum RS rating <output id="o-rs"></output><input id="r-rs" type="range" min="1" max="99"></label>
+<label>Within this far of 52-week high <output id="o-hi"></output><input id="r-hi" type="range" min="1" max="100"></label>
+<label>Minimum daily turnover <output id="o-to"></output><input id="r-to" type="range" min="0" max="12"></label>
+<label>Maximum above 20-day EMA <output id="o-e"></output><input id="r-e" type="range" min="0" max="31"></label>
+<label class="row"><input id="c-st" type="checkbox"> Stage 2 uptrends only</label>
+<label>Industry group<select id="g" style="width:100%"></select></label>
+<div class="row" style="margin-top:14px"><button id="reset">Reset filters</button></div>
+<p class="sm mut" id="rule"></p></div>
+<div class="mapbox"><canvas id="map" role="img" aria-label="Map of stocks by relative strength and distance from 52-week high. The same stocks are in the table below."></canvas><div id="tip" hidden></div>
+<div class="time"><button id="play">Replay</button><input id="t" type="range" min="0" value="0" aria-label="Session"><output id="o-t"></output></div>
+<p class="sm mut">Strongest stocks sit top right. Bigger circles trade more rupees a day. Replay shows where today's matches were in earlier sessions. Tap any circle for details.</p></div></div>
+<div class="row" style="justify-content:space-between;margin-top:26px"><h2 id="count"></h2><div class="row"><button data-copy="fyers">Copy for FYERS</button><button data-copy="tv">Copy for TradingView</button></div></div>
+<div class="scroll"><table id="tbl"><thead></thead><tbody></tbody></table></div><button id="more" style="margin-top:14px">Show more</button>
+</section>
+<style>.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:32px;margin-top:24px}.li{display:flex;width:100%;justify-content:space-between;gap:12px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 4px;text-align:left}.li:hover{background:var(--mist)}.li b{font-weight:600}.li span:last-child{text-align:right;flex:none}</style>
+<section class="v wrap" id="v-changes" hidden><h2>What changed between two sessions</h2><div class="row" style="margin-top:18px"><select id="ch-p" aria-label="Screen"></select><select id="ch-a" aria-label="From session"></select><span>to</span><select id="ch-b" aria-label="To session"></select></div><div class="two" id="ch"></div></section>
+<style>.tiles{display:flex;flex-wrap:wrap;gap:4px;margin-top:20px}.tiles button{border:0;border-radius:4px;text-align:left;min-height:84px;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;font-size:14px;line-height:1.25}.tiles b{font:500 22px "Space Grotesk",sans-serif}</style>
+<section class="v wrap" id="v-groups" hidden><h2>Where the strength is</h2><p class="mut">Each tile is an industry group with at least four stocks. Wider tiles hold more stocks and deeper green means a higher figure. Tap one to see its stocks on the radar.</p><div class="row"><button data-g="rs" class="on">Median RS</button><button data-g="tt">Share passing Minervini</button><button data-g="mo">Median 1-month move</button></div><div class="tiles" id="tiles"></div></section>
+<style>.plan{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:36px;margin-top:20px}@media(max-width:800px){.plan{grid-template-columns:minmax(0,1fr)}}.plan label{display:block;font-size:14px;margin-bottom:12px}.plan label input,.plan label select{width:100%;display:block;font-size:16px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lad{position:relative;height:330px;margin:18px 0}.lad i{position:absolute;left:0;width:72px;border-radius:4px}.lad div{position:absolute;left:0;right:0;border-top:2px solid var(--ink);padding:3px 0 0 86px;line-height:1.3}.lad div b{font-variant-numeric:tabular-nums}.note{background:var(--mist);padding:12px 16px;border-radius:8px}</style>
+<section class="v wrap" id="v-plan" hidden><h2>Size the trade before you take it</h2><div class="plan"><div>
+<label>Stock<input id="p-s" list="syms" autocomplete="off"><datalist id="syms"></datalist></label>
+<div class="pair"><label>Capital (₹)<input id="p-c" type="number" inputmode="decimal" min="1"></label><label>Risk per trade (%)<input id="p-r" type="number" inputmode="decimal" step="0.1" min="0.1"></label><label>Entry (₹)<input id="p-e" type="number" inputmode="decimal" step="any"></label><label>Stop (₹)<input id="p-x" type="number" inputmode="decimal" step="any"></label><label>Most in one stock (%)<input id="p-m" type="number" inputmode="decimal" min="1" max="100"></label><label>Broker charges<select id="p-b"><option value="fyers">FYERS</option><option value="zerodha">Zerodha</option></select></label></div>
+<button id="p-reset">Use suggested entry and stop</button><p class="sm mut">Your numbers stay in this browser. This page never places an order.</p></div><div id="p-out" aria-live="polite"></div></div></section>
+<section class="v wrap" id="v-watchlist" hidden><h2>Your watchlist</h2><p class="mut">Saved in this browser only.</p><div class="row"><button data-copy="fyers-w">Copy for FYERS</button><button data-copy="tv-w">Copy for TradingView</button><button id="w-dl" hidden>Download FYERS file</button></div><div class="scroll" style="margin-top:14px"><table id="wt"><thead></thead><tbody></tbody></table></div><p id="w-empty">Nothing here yet. Tap the star beside any stock to keep it here.</p></section>
+<style>.ev{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:6px 18px;padding:14px 0;border-bottom:1px solid var(--line)}.ev p{margin:2px 0;font-size:14px}@media(max-width:560px){.ev{grid-template-columns:76px minmax(0,1fr)}.ev>:last-child{grid-column:2}}</style>
+<section class="v wrap" id="v-calendar" hidden><h2>Dates that can move your trades</h2><p class="mut">The next five weeks, from the event-calendar skill. Check your stock's own results date separately.</p><label class="row"><input id="ev-h" type="checkbox"> Hide low-impact dates</label><div id="ev"></div></section>
+<style>.sk{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:24px 32px;margin-top:22px}.sk div{border-top:1px solid var(--ink);padding-top:10px}.sk p{font-size:15px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}</style>
+<section class="v wrap" id="v-skills" hidden><h2 id="sk-h">Skills in this repo</h2><p class="mut">Open the repo in Claude Code to use them. This site runs five: stockscreen-mcp's screens, breakout-planner, position-sizing, trading-costs and event-calendar.</p><input id="sk-q" type="search" placeholder="Search skills" aria-label="Search skills"><div class="sk" id="sk"></div></section>
+</main>
+<style>footer{background:var(--mist);padding-block:32px;font-size:15px}footer ul{padding-left:20px;max-width:80ch}footer li{margin:6px 0}
+dialog{border:0;padding:0;margin:0 0 0 auto;width:min(480px,100%);height:100%;max-height:none;max-width:none;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0008}.d{padding:20px}.d dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}.d dt{font-size:13px;color:var(--mut)}.d dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}.d svg{width:100%;height:110px;display:block}.ck{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.tags{display:flex;flex-wrap:wrap;gap:6px}.tags span{background:var(--mist);border-radius:6px;padding:4px 10px;font-size:14px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:8px;z-index:9;max-width:90vw}</style>
+<footer><div class="wrap"><h3>Read this before trusting a result</h3><ul id="notes"></ul><p>Research only, not investment advice. Screens come from <a href="https://github.com/xang1234/stock-screener">xang1234/stock-screener</a> and the trading skills from <a href="https://github.com/Shubhamkumartrichy/claude-trading-skills-india">claude-trading-skills-india</a>.</p></div></footer>
+<dialog id="dlg" aria-label="Stock details"><div class="d" id="d"></div></dialog><div id="toast" role="status" hidden></div>
+<script src="desk.js"></script>
+</body></html>

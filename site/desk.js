@@ -38,8 +38,61 @@ if (typeof document !== "undefined") (async () => {
   const css = n => { const e = document.createElement("i"); e.style.color = `var(--${n})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
   const toast = m => { $("toast").textContent = m; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => $("toast").hidden = true, 2600); };
   let L, H, SK;
+  // Refresh button: starts the "Update and publish site" job on GitHub, follows it, then reloads with the new data.
+  // The key is typed in by the owner and kept in this browser; it must never be written into these public files.
+  const GH = "https://api.github.com/repos/chhatrasalaryal/nse-swing-desk/actions/", JOB = GH + "workflows/site.yml/", wait = ms => new Promise(r => setTimeout(r, ms));
+  const getData = async n => { const r = await fetch(`data/${n}.json?t=${Date.now()}`, { cache: "no-store" }); if (!r.ok) throw Error(n); return r.json(); };
+  const say = (m, bad) => { $("rf-msg").hidden = !m; $("rf-msg").firstElementChild.textContent = m; $("rf-msg").classList.toggle("bad", !!bad); };
+  async function gh(url, body) {
+    const r = await fetch(url, { method: body ? "POST" : "GET", cache: "no-store", headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + store.get("key", "") }, body: body && JSON.stringify(body) });
+    if (r.ok) return r.status === 204 ? null : r.json().catch(() => null);
+    const why = (await r.json().catch(() => ({}))).message ?? "", limit = /rate limit/i.test(why), e = Error(limit ? "GitHub is limiting requests. Try again in a few minutes." : `GitHub answered ${r.status}. ${why}`);
+    e.status = r.status; e.key = !limit && (r.status === 401 || r.status === 403 || r.status === 404); throw e;
+  }
+  const setup = m => { $("rf-err").textContent = m ?? ""; $("rf-key").value = ""; $("rf-forget").hidden = !store.get("key", ""); if (!$("rf-dlg").open) $("rf-dlg").showModal(); };
+  async function follow() {
+    const runs = async () => (await gh(JOB + "runs?branch=main&per_page=10")).workflow_runs;
+    const before = await runs(), seen = new Set(before.map(r => r.id)), end = Date.now() + 12 * 60e3;
+    let run = before.find(r => r.status !== "completed"), slips = 0; // join a job that is already going
+    if (!run) await gh(JOB + "dispatches", { ref: "main" });
+    while (run?.status !== "completed") {
+      if (Date.now() > end) throw Error("This is taking longer than usual. The new data will appear here when it finishes, so reload in a few minutes.");
+      await wait(4000);
+      try {
+        run = run ? await gh(GH + "runs/" + run.id) : (await runs()).find(r => !seen.has(r.id));
+        const step = run && run.status !== "completed" && (await gh(`${GH}runs/${run.id}/jobs`)).jobs[0]?.steps?.find(s => s.status === "in_progress")?.name;
+        say(!step ? "Starting the refresh…" : /build_data/.test(step) ? "Downloading the newest NSE scan and compiling it…" : /check\.py/.test(step) ? "Checking the new data…" : /deploy|upload|configure/i.test(step) ? "Publishing the new data…" : "Getting ready…"); slips = 0;
+      } catch (e) { if (e.key || ++slips > 4) throw e; } // ride out a brief network drop
+    }
+    if (run.conclusion !== "success") throw Error("The refresh did not finish, so the site still shows the last good data. Try again in a few minutes.");
+  }
+  async function refresh() {
+    if (!store.get("key", "")) return setup();
+    $("rf").disabled = true; $("rf").textContent = "Refreshing…"; say("Starting the refresh. It usually takes one to two minutes.");
+    try {
+      const old = await getData("latest").catch(() => null); await follow(); say("Loading the new data…");
+      let now = null; for (let i = 0; i < 20 && !(now && now.built_at !== old?.built_at); i++) { if (i) await wait(3000); now = await getData("latest").catch(() => null); }
+      if (!now || now.built_at === old?.built_at) throw Error("The refresh finished, but the new data is not showing yet. Reload the page in a minute.");
+      const same = L && now.published_at === L.published_at;
+      try { sessionStorage.setItem("nsd-done", same ? `Checked just now. The source has nothing newer than the ${day(now.price_date)} prices you already had.` : `Refreshed. Prices are now from ${day(now.price_date)}${now.mid_session ? ", taken during the session" : ""}.`); } catch { }
+      location.reload();
+    } catch (e) {
+      $("rf").disabled = false; $("rf").textContent = "Refresh data";
+      if (e.key) { say(""); setup(e.status === 401 ? "GitHub did not accept this key. It may have expired or been copied incompletely. Create a new one." : `GitHub refused this key. Check that it covers nse-swing-desk and that Actions is set to Read and write. (${e.message})`); }
+      else say(e instanceof TypeError ? "Could not reach GitHub. Check your connection and try again." : e.message, true);
+    }
+  }
+  $("rf").onclick = refresh; $("rf-close").onclick = () => $("rf-dlg").close(); $("rf-hide").onclick = () => say("");
+  $("rf-forget").onclick = () => { store.set("key", ""); $("rf-dlg").close(); toast("Key removed from this browser"); };
+  $("rf-form").onsubmit = e => {
+    e.preventDefault(); const k = $("rf-key").value.trim();
+    if (!/^github_pat_\w+$/.test(k)) return $("rf-err").textContent = "That is not a fine-grained key. It should start with github_pat_.";
+    store.set("key", k); if (store.get("key", "") !== k) return $("rf-err").textContent = "This browser is blocking storage, so the key cannot be saved. Try outside private browsing.";
+    $("rf-dlg").close(); refresh();
+  };
+  try { const m = sessionStorage.getItem("nsd-done"); if (m) { say(m); sessionStorage.removeItem("nsd-done"); } } catch { }
   try {
-    [L, H, SK] = await Promise.all(["latest", "history", "skills"].map(async n => { const r = await fetch(`data/${n}.json`); if (!r.ok) throw Error(n); return r.json(); }));
+    [L, H, SK] = await Promise.all(["latest", "history", "skills"].map(getData));
   } catch (e) { $("head").textContent = "The scan data did not load"; $("dates").textContent = "Check your connection and reload the page."; return; }
   const R = L.rows.map((a, i) => { const o = { i }; L.cols.forEach((c, j) => o[c] = a[j]); o.to = (o.to ?? 0) / 1e7; if (o.mc) o.mc = Math.round(o.mc / 1e7); return o; }); // rupees to ₹ crore
   const by = new Map(R.map(r => [r.s, r])), P = Object.fromEntries(L.presets.map(p => [p.id, p]));
@@ -50,7 +103,7 @@ if (typeof document !== "undefined") (async () => {
   // Headline
   const st2 = R.filter(r => r.st === 2).length, prev = H.hits.findLastIndex((h, i) => h && i < last), mt = P.minervini.hits.length;
   $("head").textContent = `${near.size} strong NSE stocks are close to a breakout price`;
-  $("dates").textContent = `Scan of ${day(L.scan_date)} with prices from ${day(L.price_date)}${L.mid_session ? ", taken during that session" : ""}. Covers ${nf(R.length)} rated NSE stocks.`;
+  $("dates").textContent = `Scan of ${day(L.scan_date)} with prices from ${day(L.price_date)}${L.mid_session ? ", taken during that session" : ""}. Covers ${nf(R.length)} rated NSE stocks. Site refreshed ${new Date(L.built_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} IST.`;
   const dm = prev < 0 ? 0 : mt - H.hits[prev].minervini.length, a50 = R.filter(r => r.e50 > 0).length, up = R.filter(r => r.d1 > 0).length, dn = R.filter(r => r.d1 < 0).length;
   $("figs").innerHTML = [[mt, `pass Minervini's template${prev < 0 ? "" : `, ${dm < 0 ? "−" : "+"}${Math.abs(dm)} since ${day(H.sessions[prev].scan)}`}`], [Math.round(a50 / R.length * 100) + "%", "are above their 50-day average"], [st2, "are in a Stage 2 uptrend"], [`${nf(up)} / ${nf(dn)}`, "rose / fell on the last price day"]].map(([a, b]) => `<div><div class="big">${a}</div><div>${esc(b)}</div></div>`).join("");
 

@@ -15,6 +15,8 @@ An interactive site for finding and planning swing trades in Indian (NSE) stocks
 
 ## How it updates
 
+Press **Refresh data** at the top of the site to update it on demand. It runs the workflow below, shows progress and reloads with the new data in one to two minutes. The first time in each browser it asks for a fine-grained GitHub key limited to this repo, with Actions set to Read and write. The key stays in that browser; never commit one here.
+
 `.github/workflows/site.yml` runs four times a day. It downloads the newest complete India scan, runs the skills, checks the result and publishes the site. If a step fails, the last good site stays up. GitHub pauses scheduled jobs after 60 days without a commit; press **Enable** on the Actions tab if that happens.
 
 To run it yourself (Python 3.10+, no packages to install):

@@ -23,12 +23,16 @@ tbody tr[data-s]{cursor:pointer}tbody tr[data-s]:hover{background:var(--mist)}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}.top .wrap{display:flex;gap:20px;align-items:center}
 .top h1{font-size:20px;flex:none;padding-block:16px}nav{display:flex;overflow-x:auto;scrollbar-width:none}nav a{flex:none;text-decoration:none;padding:16px 11px;color:var(--mut);border-bottom:3px solid transparent}nav a.on{color:var(--ink);border-color:var(--green)}
 @media(max-width:800px){.top .wrap{display:block}.top h1{padding-block:12px 0}nav{margin-inline:-11px}nav a{padding-block:12px}}
+#rf{flex:none;margin-left:auto}#rf:disabled{opacity:.75;cursor:progress}@media(max-width:800px){.top .wrap{position:relative}.top .wrap h1{padding-block:14px 6px}#rf{position:absolute;right:16px;top:6px}}
+#rf-msg{display:flex;gap:16px;align-items:center;justify-content:space-between;max-width:1272px;margin:auto;padding:8px 16px}#rf-msg[hidden]{display:none}#rf-hide{flex:none}#rf-msg.bad span{color:var(--down)}
+#rf-dlg{margin:auto;width:min(560px,calc(100% - 24px));height:fit-content;max-height:92dvh;overflow:auto;border-radius:8px}#rf-dlg ol{padding-left:22px}#rf-dlg li{margin:8px 0}#rf-err{color:var(--down)}
 .band{background:#00a862;color:#04140c;padding-block:clamp(16px,2vw,24px)}.band h2{font-size:clamp(28px,3.9vw,46px)}.band p{max-width:none!important}.band p{margin:.6em 0 0}
 .figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:14px;border-top:1px solid #04140c;padding-top:12px}.figs .big{font-size:clamp(24px,3vw,34px)}.figs div div:last-child{font-size:14px}
 @media(max-width:600px){.figs{grid-template-columns:1fr 1fr}}
 section.v{padding-block:20px 56px}section.v[hidden]{display:none}
 </style>
-<header class="top"><div class="wrap"><h1>NSE swing desk</h1><nav id="nav" aria-label="Views"><a href="#radar">Radar</a><a href="#changes">What changed</a><a href="#groups">Groups</a><a href="#plan">Trade plan</a><a href="#watchlist">Watchlist</a><a href="#calendar">Calendar</a><a href="#skills">Skills</a></nav></div></header>
+<header class="top"><div class="wrap"><h1>NSE swing desk</h1><nav id="nav" aria-label="Views"><a href="#radar">Radar</a><a href="#changes">What changed</a><a href="#groups">Groups</a><a href="#plan">Trade plan</a><a href="#watchlist">Watchlist</a><a href="#calendar">Calendar</a><a href="#skills">Skills</a></nav><button id="rf" class="go">Refresh data</button></div></header>
+<div id="rf-msg" role="status" hidden><span></span><button id="rf-hide">Dismiss</button></div>
 <main>
 <div class="band" id="band"><div class="wrap"><h2 id="head">Loading the latest NSE scan</h2><p id="dates">Reading scan data…</p><div class="figs" id="figs"></div></div></div>
 <style>
@@ -78,6 +82,12 @@ td small{display:block;color:var(--mut);max-width:24ch;overflow:hidden;text-over
 dialog{border:0;padding:0;margin:0 0 0 auto;width:min(480px,100%);height:100%;max-height:none;max-width:none;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0008}.d{padding:20px}.d dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}.d dt{font-size:13px;color:var(--mut)}.d dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}.d svg{width:100%;height:110px;display:block}.ck{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.tags{display:flex;flex-wrap:wrap;gap:6px}.tags span{background:var(--mist);border-radius:6px;padding:4px 10px;font-size:14px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:8px;z-index:9;max-width:90vw}</style>
 <footer><div class="wrap"><h3>Read this before trusting a result</h3><ul id="notes"></ul><p>Research only, not investment advice. Screens come from <a href="https://github.com/xang1234/stock-screener">xang1234/stock-screener</a> and the trading skills from <a href="https://github.com/Shubhamkumartrichy/claude-trading-skills-india">claude-trading-skills-india</a>.</p></div></footer>
+<dialog id="rf-dlg" aria-labelledby="rf-h"><form class="d" id="rf-form"><h2 id="rf-h">Connect the refresh button once</h2>
+<p>This site is public, so GitHub needs a key to know the refresh comes from its owner. You do this once in each browser.</p>
+<ol><li><a href="https://github.com/settings/personal-access-tokens/new?name=NSE+swing+desk+refresh&amp;description=Lets+the+Refresh+data+button+run+the+site+update&amp;target_name=chhatrasalaryal&amp;expires_in=365&amp;actions=write" target="_blank" rel="noopener">Open the GitHub key page</a>.</li><li>Under Repository access, choose <b>Only select repositories</b> and pick <b>nse-swing-desk</b>.</li><li>Under Permissions, check that <b>Actions</b> is <b>Read and write</b>. Add nothing else.</li><li>Press <b>Generate token</b>, copy it and paste it here.</li></ol>
+<label>GitHub key<input id="rf-key" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" style="width:100%"></label><p id="rf-err" role="alert"></p>
+<div class="row"><button class="go">Save and refresh</button><button type="button" id="rf-close">Cancel</button><button type="button" id="rf-forget" hidden>Remove saved key</button></div>
+<p class="sm mut">The key stays in this browser and is sent only to GitHub. Don't save it on a shared computer.</p></form></dialog>
 <dialog id="dlg" aria-label="Stock details"><div class="d" id="d"></div></dialog><div id="toast" role="status" hidden></div>
 <script src="desk.js"></script>
 </body></html>
